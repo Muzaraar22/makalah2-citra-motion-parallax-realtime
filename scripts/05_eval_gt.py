@@ -50,6 +50,7 @@ def main():
     ap.add_argument("--layers", type=int, default=16)
     ap.add_argument("--max-shift", type=float, default=120, help="batas pencarian skala (px)")
     args = ap.parse_args()
+    suffix = "" if args.inpaint == "telea" else f"_{args.inpaint}"  # telea = nama lama
 
     scenes = [d for d in sorted(GT_DIR.iterdir()) if d.is_dir()] if GT_DIR.exists() else []
     if not scenes:
@@ -85,20 +86,22 @@ def main():
             # pembanding: geser global dengan pergeseran rata-rata
             glob = translate_transforms(np.full_like(stack["disp"], stack["disp"].mean()), -a)
             rgb_g, _, _ = ren.render(glob)
-            rec = {"scene": sc.name, "refine": ref, "scale_px": a, "psnr_fit_kiri": best[0]}
+            rec = {"scene": sc.name, "refine": ref, "inpaint": args.inpaint, "scale_px": a,
+                   "psnr_fit_kiri": best[0]}
             for name, im in (("parallax", rgb), ("tanpa_parallax", img), ("geser_global", rgb_g)):
                 rec[f"psnr_{name}"] = psnr(crop_border(im, m), crop_border(gt, m))
                 rec[f"ssim_{name}"] = ssim(crop_border(im, m), crop_border(gt, m))
             rows.append(rec)
             save_rgb(np.hstack([gt, rgb, highlight_fill(rgb, fill)]),
-                     RES_DIR / "figures" / "gt" / f"{sc.name}_{ref}.png")
+                     RES_DIR / "figures" / "gt" / f"{sc.name}_{ref}{suffix}.png")
             print(f"{sc.name} [{ref}] skala {a:.1f}px | PSNR kanan: parallax "
                   f"{rec['psnr_parallax']:.2f}, tanpa {rec['psnr_tanpa_parallax']:.2f}, "
                   f"global {rec['psnr_geser_global']:.2f}")
     if rows:
         df = pd.DataFrame(rows)
-        df.to_csv(RES_DIR / "eval_gt.csv", index=False)
-        print(f"\nDisimpan: {RES_DIR / 'eval_gt.csv'}")
+        out = RES_DIR / f"eval_gt{suffix}.csv"
+        df.to_csv(out, index=False)
+        print(f"\nDisimpan: {out}")
 
 
 if __name__ == "__main__":

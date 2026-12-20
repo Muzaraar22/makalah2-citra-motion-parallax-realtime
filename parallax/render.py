@@ -187,6 +187,9 @@ class TorchRenderer:
         # premultiplied (RGB*a, a, fill*a): interpolasi di tepi layer tidak tercampur hitam
         self.layers = torch.cat([col * a, a, f * a], 1).to(device, dtype)
         self.h, self.w = stack["alpha"].shape[1:]
+        # koordinat ternormalisasi pusat piksel (align_corners=False), dipakai ulang tiap frame
+        self.xs = (torch.arange(self.w, device=device, dtype=torch.float32) * 2 + 1) / self.w - 1
+        self.ys = (torch.arange(self.h, device=device, dtype=torch.float32) * 2 + 1) / self.h - 1
 
     def render(self, tf):
         """
@@ -201,14 +204,14 @@ class TorchRenderer:
         t = torch.from_numpy(np.asarray(tf)[self.keep]).to(self.device, torch.float32)
         s, tx, ty = t[:, 0], t[:, 1], t[:, 2]
         n = len(s)
-        theta = torch.zeros(n, 2, 3, device=self.device)
         # koordinat ternormalisasi (align_corners=False): asal = (tujuan - 2t/W) / s
-        theta[:, 0, 0] = 1.0 / s
-        theta[:, 1, 1] = 1.0 / s
-        theta[:, 0, 2] = -2.0 * tx / (self.w * s)
-        theta[:, 1, 2] = -2.0 * ty / (self.h * s)
-        grid = F.affine_grid(theta, (n, 5, self.h, self.w), align_corners=False)
-        warped = F.grid_sample(self.layers, grid.to(self.dtype), mode="bilinear",
+        # transformasi cuma skala + translasi -> x asal hanya bergantung kolom, y hanya baris,
+        # jadi grid dibangun dengan broadcast (setara affine_grid, tanpa matmul K x H x W)
+        gx = (self.xs[None, :] - 2.0 * tx[:, None] / self.w) / s[:, None]       # (n, W)
+        gy = (self.ys[None, :] - 2.0 * ty[:, None] / self.h) / s[:, None]       # (n, H)
+        grid = torch.stack([gx[:, None, :].expand(n, self.h, self.w),
+                            gy[:, :, None].expand(n, self.h, self.w)], -1).to(self.dtype)
+        warped = F.grid_sample(self.layers, grid, mode="bilinear",
                                padding_mode="zeros", align_corners=False)
         a = warped[:, 3:4].clamp(0, 1)
         trans = torch.cumprod((1 - a).flip(0), 0).flip(0)        # prod_{j>=k}(1-a_j)

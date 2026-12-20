@@ -6,6 +6,7 @@ Gambar & video untuk makalah (offline, tanpa webcam). Pakai layer dari cache (ja
              (vertikal cuma aman sampai ~margin_cm*h/w karena zoom margin dihitung horizontal)
     refine - ablasi bilinear | guided | sharp di x = +8 cm + crop zoom         -> fig_refine.png
     inpaint- ablasi Telea | Navier-Stokes (area inpainting magenta) + zoom     -> fig_inpaint.png
+    layers - ablasi K = 8 | 16 | 32 (area inpainting magenta) + zoom           -> fig_layers.png
     video  - kepala bergerak melingkar (sintetis)                              -> sweep.mp4
 Output: results/paper/<kunci>/
 
@@ -147,7 +148,9 @@ def fig_refine(it, base, out, x=8.0):
     diff = (np.abs(views["bilinear"].astype(float) - views["sharp"]).mean(2)
             + np.abs(views["guided"].astype(float) - views["sharp"]).mean(2))
     box = best_crop(diff, (w // 5, h // 5))
-    tiles = [label(with_zoom(img, box), "asli")]
+    # acuan = view tengah (x = 0): koordinatnya sama dengan view lain (sudah ter-zoom margin)
+    ref = render_at(make_renderer(stack), stack, cfg, w, 0.0)[0]
+    tiles = [label(with_zoom(ref, box), "asli (x = 0)")]
     tiles += [label(with_zoom(views[r], box), f"{r} (x = +{x:.0f} cm)") for r in views]
     save_rgb(pad_cat(tiles, 1), out / "fig_refine.png")
     # baris depth (tanpa zoom) buat lampiran
@@ -165,13 +168,34 @@ def fig_inpaint(it, base, out, x=8.0):
     h, w = img.shape[:2]
     diff = np.abs(views["telea"].astype(float) - views["ns"]).mean(2) * (fills["telea"] | fills["ns"])
     box = best_crop(diff, (w // 5, h // 5))
-    tiles = [label(with_zoom(img, box), "asli")]
+    # acuan = view tengah (x = 0): koordinatnya sama dengan view lain (sudah ter-zoom margin)
+    ref = render_at(make_renderer(stack), stack, cfg, w, 0.0)[0]
+    tiles = [label(with_zoom(ref, box), "asli (x = 0)")]
     names = {"telea": "Telea", "ns": "Navier-Stokes"}
     for k in views:
         tiles.append(label(with_zoom(views[k], box), f"{names[k]} (x = +{x:.0f} cm)"))
     for k in views:
         tiles.append(label(with_zoom(highlight_fill(views[k], fills[k]), box), f"{names[k]}: area isi"))
     save_rgb(pad_cat(tiles, 1), out / "fig_inpaint.png")
+
+
+def fig_layers(it, base, out, x=8.0, ks=(8, 16, 32)):
+    """ ablasi jumlah layer K: robekan di permukaan miring makin tipis saat K naik """
+    views, fills = {}, {}
+    for k in ks:
+        cfg = Config(**{**base.as_dict(), "n_layers": k})
+        img, _, stack, _ = prepare(it, cfg, verbose=False)
+        rgb, fill, _ = render_at(make_renderer(stack), stack, cfg, img.shape[1], x)
+        views[k], fills[k] = rgb, fill
+    h, w = img.shape[:2]
+    diff = np.abs(views[ks[0]].astype(float) - views[ks[-1]]).mean(2)
+    box = best_crop(diff, (w // 5, h // 5))
+    # acuan = view tengah (x = 0): koordinatnya sama dengan view lain (sudah ter-zoom margin)
+    ref = render_at(make_renderer(stack), stack, cfg, w, 0.0)[0]
+    tiles = [label(with_zoom(ref, box), "asli (x = 0)")]
+    tiles += [label(with_zoom(highlight_fill(views[k], fills[k]), box), f"K = {k} (x = +{x:.0f} cm)")
+              for k in ks]
+    save_rgb(pad_cat(tiles, 1), out / "fig_layers.png")
 
 
 def video_sweep(it, cfg, out, seconds=6.0, fps=30, rx=8.0, ry=4.0):
@@ -194,7 +218,7 @@ def video_sweep(it, cfg, out, seconds=6.0, fps=30, rx=8.0, ry=4.0):
 
 
 WHAT = {"strip": fig_strip, "grid": fig_grid, "refine": fig_refine, "inpaint": fig_inpaint,
-        "video": video_sweep}
+        "layers": fig_layers, "video": video_sweep}
 
 
 def main():

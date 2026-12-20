@@ -36,6 +36,8 @@ scripts/
   03_eval_offline.py  evaluasi tanpa ground truth + gambar untuk makalah
   04_tracking_eval.py jitter & lag pelacakan (tanpa filter vs EMA vs 1€)
   05_eval_gt.py       (opsional) evaluasi dengan foto geser sebagai ground truth
+  06_figures.py       gambar makalah: strip, grid 3x3, ablasi refine/inpaint/K + crop zoom, video sweep
+  prepare_game_crops.py (sekali pakai) game/ tanpa UI + game_ui/ dengan UID disamarkan
 data/
   images/foto/  images/game/  images/ilustrasi/   <- TARUH CITRA DI SINI
   gt/<adegan>/tengah, kiri, kanan                 <- opsional
@@ -95,6 +97,11 @@ python scripts/04_tracking_eval.py
 
 # 6. (opsional) ground truth
 python scripts/05_eval_gt.py
+python scripts/05_eval_gt.py --inpaint ns        # -> eval_gt_ns.csv
+
+# 7. gambar & video makalah -> results/paper/<kunci>/
+python scripts/06_figures.py --domains foto game ilustrasi --what strip
+python scripts/06_figures.py --only game__Screenshot-2026-02-11-181446 --what grid video refine inpaint layers
 ```
 
 Tombol di `02_live.py`: `c` kalibrasi · `d` depth · `f` warnai area inpainting · `v` kamera kecil · `+`/`-` kekuatan parallax · `s` screenshot · `r` rekam · `q` keluar.
@@ -111,6 +118,7 @@ Tombol di `02_live.py`: `c` kalibrasi · `d` depth · `f` warnai area inpainting
 | `results/tracking/*` | jitter (diam) & lag (gerak) untuk none / EMA / 1€ + grafik |
 | `results/eval_gt.csv`, `results/figures/gt/` | (opsional) PSNR/SSIM vs foto geser |
 | `results/recordings/`, `results/screens/` | rekaman & screenshot dari tampilan |
+| `results/paper/<kunci>/` | fig_strip, fig_grid3x3, fig_refine(_depth), fig_inpaint, fig_layers, sweep.mp4 |
 
 Untuk **bukti gerak di makalah**: webcam tetap melacak wajahmu, jadi pegang HP tepat di depan salah satu mata lalu gerakkan kepala dan HP bersama-sama sambil merekam layar. Tampilkan 3 frame berdampingan di makalah (atau strip dari skrip 03), video lengkapnya di link Drive/YouTube.
 

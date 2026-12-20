@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+cache/*
+results/*
+data/images/*/*
+data/gt/*
+data/models/*
+!cache/.gitkeep
+!results/.gitkeep
+!data/images/*/.gitkeep
+!data/gt/.gitkeep
+!data/models/.gitkeep
